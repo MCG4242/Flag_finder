@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flag Finder — 193 UN Member States Map Game</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- CSS custom -->
+  <link rel="stylesheet" href="style.css" />
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <!-- TopoJSON Client for ultra-reliable Natural Earth 50m/110m fallback parsing -->
+  <script src="https://unpkg.com/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+
+  <!-- Game code -->
+  <script defer src="game.js"></script>
+  
+
+
+</head>
+<body>
+  <div id="game-container">
+    <!-- TOP BANNER -->
+    <header id="top-banner" class="relative z-30 w-full bg-slate-900/95 backdrop-blur-md text-white border-b border-slate-700/80 shadow-xl px-3 py-2.5 sm:px-6 sm:py-3.5">
+      <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] items-center gap-3">
+        
+        <!-- Left: Brand & Game Mode -->
+        <div class="flex items-center justify-between lg:justify-start gap-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-sky-500 flex items-center justify-center shadow-md shadow-indigo-500/20">
+              <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="text-sm font-extrabold tracking-tight text-white leading-none">FLAG FINDER</h1>
+              <p class="text-[11px] text-slate-400 font-medium mt-0.5">193 UN Member States</p>
+            </div>
+          </div>
+
+          <select id="mode-select" aria-label="Game Mode" class="bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold rounded-xl px-2.5 py-2 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer transition">
+            <option value="20">Quick 20</option>
+            <option value="50">50 Countries</option>
+            <option value="193" selected>All 193 UN States</option>
+          </select>
+
+          <!-- Compact Mobile/Tablet Stats (hidden on lg+ where right column shows) -->
+          <div class="flex lg:hidden items-center gap-1.5">
+            <div class="flex items-center gap-1.5 bg-slate-800/80 border border-slate-700/80 rounded-xl px-2 py-1">
+              <span id="stat-progress-mobile" class="text-xs font-bold text-white">1/193</span>
+              <span class="text-slate-600">•</span>
+              <span id="stat-score-mobile" class="text-xs font-bold text-emerald-400">0</span>
+              <span class="text-slate-600">•</span>
+              <span id="stat-streak-mobile" class="text-xs font-bold text-amber-400">0🔥</span>
+            </div>
+            <button id="restart-btn-mobile" type="button" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition cursor-pointer" title="Restart Game">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Center: Prominent Enlarged Target Flag & Hint Showcase -->
+        <div class="justify-self-center flex items-center gap-3.5 sm:gap-5 bg-slate-800/95 border border-slate-700/90 rounded-2xl px-3.5 py-2.5 sm:px-5 sm:py-3 shadow-lg shadow-black/25 w-full sm:w-auto justify-between sm:justify-center">
+          <!-- Enlarged Flag Container (preserves full aspect ratio without cropping) -->
+          <div class="relative w-28 h-[74px] sm:w-[168px] sm:h-[112px] p-1.5 rounded-xl bg-slate-900/90 border border-slate-600/80 shadow-xl shadow-black/40 flex-shrink-0 flex items-center justify-center ring-1 ring-white/10">
+            <img id="target-flag-img" src="" alt="Target Country Flag" class="max-w-full max-h-full w-auto h-auto object-contain rounded-[4px] drop-shadow-md" />
+            <span id="target-flag-fallback" class="hidden text-3xl font-bold text-slate-200">🏳️</span>
+          </div>
+
+          <!-- Prompt, Attempts, Hint Badge & Action Buttons -->
+          <div class="flex flex-col justify-between gap-2 min-w-0">
+            <div>
+              <span id="prompt-label" class="block text-xs sm:text-base font-extrabold text-white tracking-tight leading-snug">
+                Locate this country
+              </span>
+              <div class="flex flex-wrap items-center gap-2 mt-1">
+                <span id="attempts-dots" class="flex items-center gap-1.5" title="Remaining attempts for this flag">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                </span>
+                <span id="hint-display" class="hidden text-xs font-bold text-amber-300 bg-amber-500/20 border border-amber-400/40 px-2.5 py-0.5 rounded-lg shadow-sm">
+                  Starts with: <span id="hint-letter" class="underline font-extrabold">?</span>
+                </span>
+              </div>
+            </div>
+
+            <!-- Action Buttons: Hint & Skip -->
+            <div class="flex items-center gap-2">
+              <button id="hint-btn" type="button" class="flex items-center gap-1.5 bg-amber-500/20 hover:bg-amber-500/30 active:scale-95 text-amber-300 border border-amber-400/40 text-xs font-bold px-3 py-1.5 sm:py-2 rounded-xl transition cursor-pointer" title="Reveal a clue (-15 pts from potential score)">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.823 1.508-2.316a7.5 7.5 0 10-7.517 0c.85.493 1.509 1.333 1.509 2.316V18" />
+                </svg>
+                <span id="hint-btn-label">Hint (-15 pts)</span>
+              </button>
+
+              <button id="skip-btn" type="button" class="flex items-center gap-1 bg-slate-700 hover:bg-slate-600 active:scale-95 text-slate-200 border border-slate-600 text-xs font-bold px-3 py-1.5 sm:py-2 rounded-xl transition cursor-pointer" title="Reveal answer & skip">
+                <span>Skip</span>
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Score, Streak & Progress (Desktop) -->
+        <div class="hidden lg:flex items-center justify-end gap-3">
+          <div class="flex items-center gap-2 bg-slate-800/80 border border-slate-700/80 rounded-xl px-3 py-2">
+            <div class="text-center px-1.5">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Progress</div>
+              <div id="stat-progress" class="text-sm font-bold text-white">1 / 193</div>
+            </div>
+            <div class="w-px h-7 bg-slate-700"></div>
+            <div class="text-center px-1.5">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Score</div>
+              <div id="stat-score" class="text-sm font-bold text-emerald-400">0</div>
+            </div>
+            <div class="w-px h-7 bg-slate-700"></div>
+            <div class="text-center px-1.5">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Streak</div>
+              <div id="stat-streak" class="text-sm font-bold text-amber-400">0 🔥</div>
+            </div>
+          </div>
+
+          <button id="restart-btn" type="button" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition cursor-pointer" title="Restart Game">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </button>
+        </div>
+
+      </div>
+    </header>
+
+    <!-- MAP VIEWPORT -->
+    <main class="relative flex-1 w-full h-full overflow-hidden">
+      <div id="map"></div>
+
+      <!-- Loading Overlay -->
+      <div id="loading-overlay" class="absolute inset-0 z-40 bg-slate-900/75 backdrop-blur-sm flex flex-col items-center justify-center text-white p-6">
+        <div class="w-12 h-12 rounded-2xl border-4 border-indigo-400/30 border-t-indigo-400 animate-spin mb-4"></div>
+        <h2 class="text-lg font-bold tracking-tight">Loading World Map & 193 UN Borders...</h2>
+        <p id="loading-subtext" class="text-xs text-slate-300 mt-1">Fetching open-source vector boundaries</p>
+      </div>
+
+      <!-- Feedback Toast (Top-Center below banner) -->
+      <div id="feedback-toast" class="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-30 hidden">
+        <div id="feedback-pill" class="animate-pop-in flex items-center gap-2.5 px-4 py-2.5 rounded-2xl shadow-xl border backdrop-blur-md text-sm font-bold">
+          <span id="feedback-icon" class="text-base"></span>
+          <span id="feedback-text"></span>
+        </div>
+      </div>
+
+      <!-- Ctrl + Scroll Hint Toast -->
+      <div id="scroll-toast" class="pointer-events-none absolute bottom-16 left-1/2 -translate-x-1/2 z-30 transition-opacity duration-300 opacity-0">
+        <div class="bg-slate-900/90 text-white text-xs font-semibold px-3.5 py-2 rounded-xl border border-slate-700 shadow-lg backdrop-blur-md">
+          Hold <kbd class="px-1.5 py-0.5 bg-slate-700 rounded text-amber-300 font-mono">Ctrl</kbd> + <span class="text-sky-300">Scroll</span> to zoom map
+        </div>
+      </div>
+
+      <!-- Microstate Helper Toggle (Bottom Right) -->
+      <div class="absolute bottom-5 right-4 z-20 flex flex-col items-end gap-2">
+        <button id="toggle-microstates-btn" type="button" class="flex items-center gap-2 bg-slate-900/90 hover:bg-slate-800 text-slate-100 text-xs font-semibold px-3 py-2.5 rounded-xl border border-slate-700/80 shadow-lg backdrop-blur-md transition cursor-pointer" title="Show clickable beacons on small island nations and microstates">
+          <span id="microstate-dot-indicator" class="w-2.5 h-2.5 rounded-full bg-indigo-400"></span>
+          <span>Island & Microstate Pins</span>
+        </button>
+      </div>
+
+      <!-- BOTTOM-LEFT MAP CONTROLS (Fullscreen, +, -) -->
+      <div id="bottom-left-controls" class="absolute bottom-5 left-4 z-20 flex flex-col gap-2">
+        <!-- Fullscreen Button -->
+        <button id="fullscreen-btn" type="button" aria-label="Toggle Fullscreen" title="Toggle Fullscreen" class="w-11 h-11 rounded-xl bg-slate-900/90 hover:bg-slate-800 active:scale-95 text-white border border-slate-700/80 shadow-lg backdrop-blur-md flex items-center justify-center transition cursor-pointer">
+          <svg id="fullscreen-enter-icon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+          </svg>
+          <svg id="fullscreen-exit-icon" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25" />
+          </svg>
+        </button>
+
+        <!-- Zoom In (+) and Zoom Out (-) Stack -->
+        <div class="flex flex-col rounded-xl overflow-hidden bg-slate-900/90 border border-slate-700/80 shadow-lg backdrop-blur-md">
+          <button id="zoom-in-btn" type="button" aria-label="Zoom In" title="Zoom In (+)" class="w-11 h-11 hover:bg-slate-800 active:bg-slate-700 text-white font-bold text-xl flex items-center justify-center border-b border-slate-700/80 transition cursor-pointer">
+            +
+          </button>
+          <button id="zoom-out-btn" type="button" aria-label="Zoom Out" title="Zoom Out (-)" class="w-11 h-11 hover:bg-slate-800 active:bg-slate-700 text-white font-bold text-xl flex items-center justify-center transition cursor-pointer">
+            &minus;
+          </button>
+        </div>
+      </div>
+
+      <!-- END OF ROUND / GAME SUMMARY MODAL -->
+      <div id="summary-modal" class="hidden absolute inset-0 z-40 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="animate-pop-in bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-6 text-white shadow-2xl">
+          <div class="text-center">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-2xl shadow-lg mb-3">
+              🏆
+            </div>
+            <h2 class="text-2xl font-extrabold tracking-tight">Round Complete!</h2>
+            <p id="summary-subtitle" class="text-sm text-slate-400 mt-1">You explored all 193 UN member states.</p>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3 my-5">
+            <div class="bg-slate-800/90 border border-slate-700/80 rounded-2xl p-3 text-center">
+              <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Final Score</div>
+              <div id="summary-score" class="text-xl font-extrabold text-emerald-400 mt-0.5">0</div>
+            </div>
+            <div class="bg-slate-800/90 border border-slate-700/80 rounded-2xl p-3 text-center">
+              <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Accuracy</div>
+              <div id="summary-accuracy" class="text-xl font-extrabold text-sky-400 mt-0.5">0%</div>
+            </div>
+            <div class="bg-slate-800/90 border border-slate-700/80 rounded-2xl p-3 text-center">
+              <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Best Streak</div>
+              <div id="summary-streak" class="text-xl font-extrabold text-amber-400 mt-0.5">0</div>
+            </div>
+          </div>
+
+          <div id="missed-container" class="hidden mb-5">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Countries to Review</div>
+            <div id="missed-list" class="max-h-36 overflow-y-auto flex flex-wrap gap-1.5 bg-slate-800/60 p-2.5 rounded-xl border border-slate-700/70"></div>
+          </div>
+
+          <button id="play-again-btn" type="button" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-indigo-600/25 transition cursor-pointer">
+            Play Again
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+
+</body>
+</html>
