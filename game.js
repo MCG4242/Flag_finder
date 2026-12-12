@@ -1025,6 +1025,31 @@
       }
     }
 
+    function getPoolForMode(modeValue, countries = UN_COUNTRIES) {
+      if (modeValue && modeValue.startsWith("region:")) {
+      const targetRegion = modeValue.slice("region:".length);
+      return countries.filter((country) => getRegionHint(country) === targetRegion);
+      }
+
+     return [...countries];
+    }
+    
+    function buildRoundQueue(modeValue, countries = UN_COUNTRIES) {
+      const pool = getPoolForMode(modeValue, countries);
+      const shuffled = shuffleArray(pool); 
+      
+      // your existing shuffle helper
+      if (modeValue === "20" || modeValue === "50") {
+      const limit = Number(modeValue);
+      return shuffled.slice(0, Math.min(limit, shuffled.length));
+      }
+
+      // "all" or any "region:*" mode plays through the full matching pool
+    return shuffled;
+   }
+
+
+
     // =========================================================================
     // GAME LOGIC & ROUND FLOW
     // =========================================================================
@@ -1037,11 +1062,22 @@
       return copy;
     }
 
-    function startNewGame() {
-      const modeCount = parseInt(document.getElementById("mode-select").value, 10) || 193;
-      const shuffled = shuffleArray(UN_COUNTRIES);
+  function startNewGame() {
+    const modeValue = document.getElementById("mode-select").value;
+    const isRegionMode = modeValue.startsWith("region:");
+    const targetRegion = isRegionMode ? modeValue.slice("region:".length) : null;
 
-      state.queue = shuffled.slice(0, modeCount);
+    const pool = isRegionMode
+      ? UN_COUNTRIES.filter((country) => getRegionHint(country) === targetRegion)
+      : UN_COUNTRIES;
+
+    const shuffled = shuffleArray(pool);
+    const parsedCount = parseInt(modeValue, 10);
+
+      state.queue = !isRegionMode && Number.isFinite(parsedCount)
+      ? shuffled.slice(0, parsedCount)
+      : shuffled;
+
       state.currentIndex = 0;
       state.score = 0;
       state.streak = 0;
@@ -1063,7 +1099,7 @@
 
       map.setView([20, 10], 2.3);
       loadCurrentQuestion();
-    }
+  }
 
     function loadCurrentQuestion() {
       if (state.currentIndex >= state.queue.length) {
